@@ -101,6 +101,7 @@ func (f fakeRows) Scan(dest ...interface{}) error {
 }
 func (f fakeRows) Values() ([]interface{}, error) { return []any{}, nil }
 func (f fakeRows) RawValues() [][]byte            { return [][]byte{} }
+func (f fakeRows) TypeMap() *pgtype.Map           { return nil }
 
 func (f *fakeConnection) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	f.t.Helper()

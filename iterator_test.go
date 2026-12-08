@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestResultIterator_Next(t *testing.T) {
@@ -128,6 +129,7 @@ func (m *mockRows) Scan(dest ...any) error {
 func (m *mockRows) RawValues() [][]byte    { return nil }
 func (m *mockRows) Conn() *pgx.Conn        { return nil }
 func (m *mockRows) Values() ([]any, error) { return nil, nil }
+func (m *mockRows) TypeMap() *pgtype.Map   { return nil }
 
 // testEntity is a simple struct for testing
 type testEntity struct {

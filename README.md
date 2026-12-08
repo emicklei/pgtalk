@@ -280,4 +280,4 @@ It is the responsibility of the developer to update it (by deleting it) upon eac
 See the `test` folder for an example; just run all the tasks in the `Makefile`.
 
 
-(c) 2025, https://ernestmicklei.com. MIT License.
+&copy; 2026, https://ernestmicklei.com. MIT License.
