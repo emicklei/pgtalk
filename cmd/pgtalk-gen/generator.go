@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -103,7 +104,9 @@ func generateFromTable(table PgTable, isView bool) {
 		kind = "views"
 	}
 	path := filepath.Join(*oTarget, kind, table.Name)
-	os.MkdirAll(path, os.ModeDir|os.ModePerm)
+	if err := os.MkdirAll(path, os.ModeDir|os.ModePerm); err != nil {
+		log.Fatal(err)
+	}
 	fileName := "table.go"
 	if isView {
 		fileName = "view.go"
@@ -113,10 +116,7 @@ func generateFromTable(table PgTable, isView bool) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer fileOut.Close()
-
-	err = tmpl.Execute(fileOut, tt)
-	if err != nil {
+	if err := errors.Join(tmpl.Execute(fileOut, tt), fileOut.Close()); err != nil {
 		log.Fatal(err)
 	}
 }

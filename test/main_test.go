@@ -3,8 +3,8 @@ package test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"testing"
@@ -35,7 +35,12 @@ func TestMain(m *testing.M) {
 	uuid.EnableRandPool()
 	code := m.Run()
 	fmt.Println("... db close")
-	conn.Close(context.Background())
+	if err := conn.Close(context.Background()); err != nil {
+		fmt.Fprintf(os.Stderr, "unable to close database connection: %v\n", err)
+		if code == 0 {
+			code = 1
+		}
+	}
 	os.Exit(code)
 }
 
@@ -99,7 +104,9 @@ func ensureTables(conn *pgx.Conn) error {
 	);
 	`)
 	if err != nil {
-		tx.Rollback(ctx)
+		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
+			return errors.Join(err, fmt.Errorf("unable to roll back table setup: %w", rollbackErr))
+		}
 		return err
 	}
 	return tx.Commit(ctx)
@@ -107,10 +114,7 @@ func ensureTables(conn *pgx.Conn) error {
 
 func diff(left, right string) string {
 	//assume one line
-	b := new(bytes.Buffer)
-	io.WriteString(b, "\n")
-	io.WriteString(b, left)
-	io.WriteString(b, "\n")
+	b := bytes.NewBufferString("\n" + left + "\n")
 	leftRunes := []rune(left)
 	rightRunes := []rune(right)
 	size := len(leftRunes)

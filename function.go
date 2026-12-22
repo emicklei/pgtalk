@@ -1,7 +1,5 @@
 package pgtalk
 
-import "io"
-
 // SQLFunction is for calling any Postgres standard function with zero or more arguments
 // as part of your query.
 // Typically used together with pgtalk.SQLAs.
@@ -12,15 +10,15 @@ type SQLFunction struct {
 
 // SQLOn is part of SQLWriter
 func (f SQLFunction) SQLOn(w WriteContext) {
-	io.WriteString(w, f.Name)
-	io.WriteString(w, "(")
+	mustWriteString(w, f.Name)
+	mustWriteString(w, "(")
 	for i, each := range f.Arguments {
 		if i > 0 {
-			io.WriteString(w, ",")
+			mustWriteString(w, ",")
 		}
 		each.SQLOn(w)
 	}
-	io.WriteString(w, ")")
+	mustWriteString(w, ")")
 }
 
 // NewSQLFunction creates a new SQLFunction value.

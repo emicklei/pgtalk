@@ -25,6 +25,16 @@ func NewWriteContext(w io.Writer) WriteContext {
 	}
 }
 
+func mustWriteString(w io.Writer, s string) {
+	n, err := io.WriteString(w, s)
+	if err != nil {
+		panic(err)
+	}
+	if n != len(s) {
+		panic(io.ErrShortWrite)
+	}
+}
+
 // WithAlias returns a new context that knows about the table alias
 func (w wc) WithAlias(tableName, alias string) WriteContext {
 	cp := wc{

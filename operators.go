@@ -16,17 +16,17 @@ type binaryExpression struct {
 }
 
 func (o binaryExpression) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "(")
+	mustWriteString(w, "(")
 	o.Left.SQLOn(w)
 	// inline comparison operators
 	if strings.Contains(validComparisonOperators, o.Operator) {
-		fmt.Fprintf(w, " ")
+		mustWriteString(w, " ")
 	} else {
-		fmt.Fprintf(w, "\n\t")
+		mustWriteString(w, "\n\t")
 	}
-	fmt.Fprintf(w, "%s ", o.Operator)
+	mustWriteString(w, fmt.Sprintf("%s ", o.Operator))
 	o.Right.SQLOn(w)
-	fmt.Fprint(w, ")")
+	mustWriteString(w, ")")
 }
 
 func makeBinaryOperator(left SQLExpression, operator string, right SQLExpression) binaryExpression {
@@ -68,13 +68,13 @@ type betweenAnd struct {
 }
 
 func (b betweenAnd) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "(")
+	mustWriteString(w, "(")
 	b.Column.SQLOn(w)
-	fmt.Fprint(w, " BETWEEN ")
+	mustWriteString(w, " BETWEEN ")
 	b.Begin.SQLOn(w)
-	fmt.Fprint(w, " AND ")
+	mustWriteString(w, " AND ")
 	b.End.SQLOn(w)
-	fmt.Fprint(w, ")")
+	mustWriteString(w, ")")
 }
 
 func makeBetweenAnd(col SQLExpression, begin, end SQLExpression) betweenAnd {
@@ -87,9 +87,9 @@ type unaryExpression struct {
 }
 
 func (u unaryExpression) SQLOn(w WriteContext) {
-	fmt.Fprintf(w, "%s (", u.Operator)
+	mustWriteString(w, fmt.Sprintf("%s (", u.Operator))
 	u.Operand.SQLOn(w)
-	fmt.Fprint(w, ")")
+	mustWriteString(w, ")")
 }
 
 func (u unaryExpression) And(right SQLExpression) SQLExpression {
@@ -114,13 +114,13 @@ type nullCheck struct {
 }
 
 func (n nullCheck) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "(")
+	mustWriteString(w, "(")
 	n.Operand.SQLOn(w)
 	if n.IsNot {
-		fmt.Fprint(w, " IS NOT NULL)")
+		mustWriteString(w, " IS NOT NULL)")
 		return
 	}
-	fmt.Fprint(w, " IS NULL)")
+	mustWriteString(w, " IS NULL)")
 }
 
 func (n nullCheck) And(right SQLExpression) SQLExpression {

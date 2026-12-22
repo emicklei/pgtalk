@@ -20,7 +20,7 @@ func (t TableInfo) FullName() string {
 }
 
 func (t TableInfo) SQLOn(w io.Writer) {
-	fmt.Fprintf(w, "%s.%s %s", t.Schema, t.Name, t.Alias)
+	mustWriteString(w, fmt.Sprintf("%s.%s %s", t.Schema, t.Name, t.Alias))
 }
 
 func (t TableInfo) Equals(o TableInfo) bool {

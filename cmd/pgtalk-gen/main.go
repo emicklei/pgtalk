@@ -69,7 +69,11 @@ func fetchPgTables() []PgTable {
 		fmt.Fprintf(os.Stderr, "Unable to connect to database: %v\n", err)
 		os.Exit(1)
 	}
-	defer conn.Close(context.Background())
+	defer func() {
+		if err := conn.Close(context.Background()); err != nil {
+			log.Printf("unable to close database connection: %v", err)
+		}
+	}()
 
 	var all []PgTable
 	if *oViews {

@@ -227,14 +227,19 @@ func TestJSONB(t *testing.T) {
 	}
 
 	// delete 2
-	tx, _ := testConnect.Begin(ctx)
+	tx, err := testConnect.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	del := things.Delete()
 	it := del.Exec(ctx, testConnect)
 	t.Log(pgtalk.SQL(del))
 	if it.Err() != nil {
 		t.Fatal(it.Err())
 	}
-	tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	// insert 2
 	m := things.Insert(
@@ -250,7 +255,7 @@ func TestJSONB(t *testing.T) {
 	// 	things.Insert(obj.Setters()...)
 	// }
 
-	tx, err := testConnect.Begin(ctx)
+	tx, err = testConnect.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +280,10 @@ func TestJSONB_3(t *testing.T) {
 	ctx := context.Background()
 
 	// delete 3
-	tx, _ := testConnect.Begin(ctx)
+	tx, err := testConnect.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// reverse columns
 	s := things.Columns()
 	for i, j := 0, len(s)-1; i < j; i, j = i+1, j-1 {
@@ -293,7 +301,9 @@ func TestJSONB_3(t *testing.T) {
 		}
 		t.Logf("deleted:%#v\n", th)
 	}
-	tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	// insert 3
 	m := things.Insert(
@@ -302,7 +312,7 @@ func TestJSONB_3(t *testing.T) {
 		things.Ttimestamp.Set(convert.TimeToTimestamp(time.Now())),
 		things.Tjson.Set(map[string]any{"key": "value"}))
 
-	tx, err := testConnect.Begin(ctx)
+	tx, err = testConnect.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

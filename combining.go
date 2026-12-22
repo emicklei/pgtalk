@@ -44,11 +44,11 @@ func combineOperator(combiner string, all ...bool) string {
 }
 
 func (q queryCombination) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "((")
+	mustWriteString(w, "((")
 	q.left.SQLOn(w)
-	fmt.Fprintf(w, ") %s (", q.operator)
+	mustWriteString(w, fmt.Sprintf(") %s (", q.operator))
 	q.right.SQLOn(w)
-	fmt.Fprint(w, "))")
+	mustWriteString(w, "))")
 }
 
 func (q queryCombination) Union(o QueryCombineable, all ...bool) QueryCombineable {

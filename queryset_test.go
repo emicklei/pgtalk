@@ -34,7 +34,9 @@ func TestQueryWithParameter(t *testing.T) {
 		t.Errorf("got [%v]:%T want [%v]:%T", got, got, want, want)
 	}
 	mock := newMockConnection(t)
-	q.Exec(mock.ctx(), mock, i42)
+	if _, err := q.Exec(mock.ctx(), mock, i42); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestSelectForSkipLocked(t *testing.T) {
@@ -44,6 +46,24 @@ func TestSelectForSkipLocked(t *testing.T) {
 	q = q.Where(polyFUUID.Equals(1))
 	if got, want := oneliner(SQL(q)), "SELECT FROM public.polies p1 WHERE (p1.fuuid = 1) FOR UPDATE SKIP LOCKED"; got != want {
 		t.Errorf("got [%v]:%T want [%v]:%T", got, got, want, want)
+	}
+}
+
+func TestQuerySetGroupedAndDistinctClauses(t *testing.T) {
+	q := MakeQuerySet[poly](polyTable, polyColumns).
+		Distinct().
+		GroupBy(polyFTime).
+		Having(polyFFloat.Compare(">", 0.0)).
+		OrderBy(polyFTime).
+		Descending().
+		Limit(10).
+		Offset(2).
+		For(FOR_UPDATE).
+		SkipLocked()
+
+	got, want := oneliner(SQL(q)), "SELECT DISTINCT p1.ftime, p1.ffloat FROM public.polies p1 GROUP BY p1.ftime HAVING (p1.ffloat > 0) ORDER BY p1.ftime DESC LIMIT 10 OFFSET 2 FOR UPDATE SKIP LOCKED"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

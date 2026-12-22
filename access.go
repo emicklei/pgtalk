@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"reflect"
 	"strings"
 
@@ -43,52 +42,52 @@ func (p valuePrinter) SQLOn(w WriteContext) {
 	}
 	// TODO rewrite using type switch
 	if e, ok := p.v.(string); ok {
-		fmt.Fprintf(w, "'%s'", e)
+		mustWriteString(w, fmt.Sprintf("'%s'", e))
 		return
 	}
 	if e, ok := p.v.(pgtype.UUID); ok {
-		fmt.Fprintf(w, "'%s'::uuid", encodeUUID(e.Bytes))
+		mustWriteString(w, fmt.Sprintf("'%s'::uuid", encodeUUID(e.Bytes)))
 		return
 	}
 	if e, ok := p.v.(pgtype.Date); ok {
-		fmt.Fprintf(w, "'%s'::date", toJSON(e))
+		mustWriteString(w, fmt.Sprintf("'%s'::date", toJSON(e)))
 		return
 	}
 	if e, ok := p.v.(pgtype.Text); ok {
-		fmt.Fprintf(w, "'%s'", e.String)
+		mustWriteString(w, fmt.Sprintf("'%s'", e.String))
 		return
 	}
 	if e, ok := p.v.(pgtype.Timestamptz); ok {
 		// '2015-07-16 00:00:00'
 		// RFC3339     = "2006-01-02T15:04:05Z07:00"
-		fmt.Fprintf(w, "timestamp '%s'", e.Time.Format("2006-01-02 15:04:05"))
+		mustWriteString(w, fmt.Sprintf("timestamp '%s'", e.Time.Format("2006-01-02 15:04:05")))
 		return
 	}
 	if e, ok := p.v.(pgtype.Timestamp); ok {
-		fmt.Fprintf(w, "timestamp '%s'", e.Time.Format("2006-01-02 15:04:05"))
+		mustWriteString(w, fmt.Sprintf("timestamp '%s'", e.Time.Format("2006-01-02 15:04:05")))
 		return
 	}
 	if e, ok := p.v.(uuid.UUID); ok {
-		fmt.Fprintf(w, "'%s'::uuid", e.String())
+		mustWriteString(w, fmt.Sprintf("'%s'::uuid", e.String()))
 		return
 	}
 	if e, ok := p.v.(pgtype.Int4); ok {
-		fmt.Fprintf(w, "%d", e.Int32)
+		mustWriteString(w, fmt.Sprintf("%d", e.Int32))
 		return
 	}
 	if e, ok := p.v.(pgtype.Int8); ok {
-		fmt.Fprintf(w, "%d", e.Int64)
+		mustWriteString(w, fmt.Sprintf("%d", e.Int64))
 		return
 	}
 	if e, ok := p.v.(pgtype.Float4); ok {
-		fmt.Fprintf(w, "%f", e.Float32)
+		mustWriteString(w, fmt.Sprintf("%f", e.Float32))
 		return
 	}
 	if e, ok := p.v.(pgtype.Float8); ok {
-		fmt.Fprintf(w, "%f", e.Float64)
+		mustWriteString(w, fmt.Sprintf("%f", e.Float64))
 		return
 	}
-	fmt.Fprintf(w, "%v", p.v)
+	mustWriteString(w, fmt.Sprintf("%v", p.v))
 }
 
 type unimplementedBooleanExpression struct{}
@@ -113,14 +112,14 @@ type valuesPrinter struct {
 }
 
 func (p valuesPrinter) SQLOn(w WriteContext) {
-	fmt.Fprintf(w, "(")
+	mustWriteString(w, "(")
 	for i, each := range p.vs {
 		if i > 0 {
-			fmt.Fprintf(w, ",")
+			mustWriteString(w, ",")
 		}
 		valuePrinter{v: each}.SQLOn(w)
 	}
-	fmt.Fprintf(w, ")")
+	mustWriteString(w, ")")
 }
 
 type literalString struct {
@@ -133,9 +132,9 @@ func newLiteralString(s string) literalString {
 }
 
 func (l literalString) SQLOn(w WriteContext) {
-	io.WriteString(w, "'")
-	io.WriteString(w, l.value)
-	io.WriteString(w, "'")
+	mustWriteString(w, "'")
+	mustWriteString(w, l.value)
+	mustWriteString(w, "'")
 }
 
 type noCondition struct{}
@@ -164,9 +163,9 @@ const (
 func writeAccessOn(list []ColumnAccessor, w WriteContext) {
 	for i, each := range list {
 		if i > 0 {
-			io.WriteString(w, ",\n")
+			mustWriteString(w, ",\n")
 		}
-		io.WriteString(w, "\t")
+		mustWriteString(w, "\t")
 		each.SQLOn(w)
 	}
 }
@@ -174,9 +173,9 @@ func writeAccessOn(list []ColumnAccessor, w WriteContext) {
 func writeListOn(list []SQLWriter, w WriteContext) {
 	for i, each := range list {
 		if i > 0 {
-			io.WriteString(w, ",\n")
+			mustWriteString(w, ",\n")
 		}
-		io.WriteString(w, "\t")
+		mustWriteString(w, "\t")
 		each.SQLOn(w)
 	}
 }
@@ -185,11 +184,11 @@ const HideNilValues = true
 
 func StringWithFields(v any, includePresent bool) string {
 	vt := reflect.TypeOf(v)
-	if vt.Kind() == reflect.Ptr {
+	if vt.Kind() == reflect.Pointer {
 		vt = vt.Elem()
 	}
 	rv := reflect.ValueOf(v)
-	if rv.Kind() == reflect.Ptr {
+	if rv.Kind() == reflect.Pointer {
 		rv = rv.Elem()
 	}
 	b := new(bytes.Buffer)
@@ -229,5 +228,5 @@ type SQLLiteral struct {
 }
 
 func (l SQLLiteral) SQLOn(w WriteContext) {
-	w.Write([]byte(l.Literal))
+	mustWriteString(w, l.Literal)
 }

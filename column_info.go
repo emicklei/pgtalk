@@ -38,7 +38,7 @@ func (c ColumnInfo) Name() string {
 }
 
 func (c ColumnInfo) SQLOn(w WriteContext) {
-	fmt.Fprintf(w, "%s.%s", w.TableAlias(c.tableInfo.Name, c.tableInfo.Alias), c.Name())
+	mustWriteString(w, fmt.Sprintf("%s.%s", w.TableAlias(c.tableInfo.Name, c.tableInfo.Alias), c.Name()))
 }
 
 // TableAlias changes the table alias for this column info.

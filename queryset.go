@@ -36,7 +36,7 @@ func MakeQuerySet[T any](tableInfo TableInfo, selectors []ColumnAccessor) QueryS
 func (q QuerySet[T]) selectAccessors() []ColumnAccessor { return q.selectors }
 func (q QuerySet[T]) whereCondition() SQLWriter         { return q.condition }
 func (q QuerySet[T]) fromSectionOn(w WriteContext) {
-	fmt.Fprintf(w, "%s.%s %s", q.tableInfo.Schema, q.tableInfo.Name, w.TableAlias(q.tableInfo.Name, q.tableInfo.Alias))
+	mustWriteString(w, fmt.Sprintf("%s.%s %s", q.tableInfo.Schema, q.tableInfo.Name, w.TableAlias(q.tableInfo.Name, q.tableInfo.Alias)))
 }
 
 func (q QuerySet[T]) augmentedContext(w WriteContext) WriteContext {
@@ -48,45 +48,45 @@ func (q QuerySet[T]) augmentedContext(w WriteContext) WriteContext {
 
 func (q QuerySet[T]) SQLOn(w WriteContext) {
 	w = q.augmentedContext(w)
-	fmt.Fprint(w, "SELECT")
+	mustWriteString(w, "SELECT")
 	if q.distinct {
-		fmt.Fprint(w, " DISTINCT\n")
+		mustWriteString(w, " DISTINCT\n")
 	} else {
-		fmt.Fprint(w, "\n")
+		mustWriteString(w, "\n")
 	}
 	writeAccessOn(q.selectors, w)
-	fmt.Fprint(w, "\nFROM ")
+	mustWriteString(w, "\nFROM ")
 	q.fromSectionOn(w)
 	if _, ok := q.condition.(noCondition); !ok {
-		fmt.Fprint(w, "\nWHERE ")
+		mustWriteString(w, "\nWHERE ")
 		q.condition.SQLOn(w)
 	}
 	if len(q.groupBy) > 0 {
-		fmt.Fprint(w, "\nGROUP BY\n")
+		mustWriteString(w, "\nGROUP BY\n")
 		writeAccessOn(q.groupBy, w)
 	}
 	if q.having != nil {
-		fmt.Fprint(w, "\nHAVING ")
+		mustWriteString(w, "\nHAVING ")
 		q.having.SQLOn(w)
 	}
 	if len(q.orderBy) > 0 {
-		fmt.Fprint(w, "\nORDER BY\n")
+		mustWriteString(w, "\nORDER BY\n")
 		writeListOn(q.orderBy, w)
 	}
 	if q.sortOption != "" {
-		fmt.Fprint(w, " ", q.sortOption)
+		mustWriteString(w, " "+q.sortOption)
 	}
 	if q.limit > 0 {
-		fmt.Fprintf(w, "\nLIMIT %d", q.limit)
+		mustWriteString(w, fmt.Sprintf("\nLIMIT %d", q.limit))
 	}
 	if q.offset > 0 {
-		fmt.Fprintf(w, "\nOFFSET %d", q.offset)
+		mustWriteString(w, fmt.Sprintf("\nOFFSET %d", q.offset))
 	}
 	if q.selectFor != "" {
-		fmt.Fprintf(w, "\nFOR %s", q.selectFor)
+		mustWriteString(w, fmt.Sprintf("\nFOR %s", q.selectFor))
 	}
 	if q.skipLocked {
-		fmt.Fprint(w, "\nSKIP LOCKED")
+		mustWriteString(w, "\nSKIP LOCKED")
 	}
 }
 

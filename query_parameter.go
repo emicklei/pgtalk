@@ -12,10 +12,10 @@ type QueryParameter struct {
 // SQLOn is part of SQLWriter
 func (a QueryParameter) SQLOn(w WriteContext) {
 	if a.queryIndex == 0 {
-		fmt.Fprint(w, "?")
+		mustWriteString(w, "?")
 		return
 	}
-	fmt.Fprintf(w, "$%d", a.queryIndex)
+	mustWriteString(w, fmt.Sprintf("$%d", a.queryIndex))
 }
 
 // argumentValues returns the values for each parameter.

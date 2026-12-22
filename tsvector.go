@@ -19,18 +19,18 @@ type tsqueryReader struct {
 }
 
 func (a tsqueryReader) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "(")
-	fmt.Fprint(w, w.TableAlias(a.columnInfo.tableInfo.Name, a.columnInfo.tableInfo.Alias))
-	fmt.Fprint(w, ".")
-	fmt.Fprint(w, a.columnInfo.columnName)
-	fmt.Fprint(w, " @@ ")
-	fmt.Fprint(w, "to_tsquery('")
+	mustWriteString(w, "(")
+	mustWriteString(w, w.TableAlias(a.columnInfo.tableInfo.Name, a.columnInfo.tableInfo.Alias))
+	mustWriteString(w, ".")
+	mustWriteString(w, a.columnInfo.columnName)
+	mustWriteString(w, " @@ ")
+	mustWriteString(w, "to_tsquery('")
 	if a.regconfig != "" {
-		fmt.Fprint(w, a.regconfig)
-		fmt.Fprint(w, "','")
+		mustWriteString(w, a.regconfig)
+		mustWriteString(w, "','")
 	}
-	fmt.Fprint(w, a.query)
-	fmt.Fprint(w, "'))")
+	mustWriteString(w, a.query)
+	mustWriteString(w, "'))")
 }
 func (a tsqueryReader) And(expr SQLExpression) SQLExpression {
 	return makeBinaryOperator(a, "AND", expr)

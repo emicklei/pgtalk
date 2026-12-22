@@ -18,7 +18,7 @@ func NewFloat64Access(info ColumnInfo, writer fieldAccessFunc) float64Access {
 }
 
 func (a float64Access) ValueToInsert() any {
-	return a.ValueToInsert
+	return a.valueToInsert
 }
 
 func (a float64Access) Set(v float64) float64Access {

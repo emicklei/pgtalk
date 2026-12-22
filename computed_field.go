@@ -21,7 +21,7 @@ type expressionSource struct {
 
 // SQLOn is part of SQLWriter
 func (e expressionSource) SQLOn(w WriteContext) {
-	fmt.Fprintf(w, "(%s)", e.SQL)
+	mustWriteString(w, fmt.Sprintf("(%s)", e.SQL))
 }
 
 // computedField is a ColumnAccessor for read.
@@ -32,7 +32,7 @@ type computedField struct {
 
 func (c *computedField) SQLOn(w WriteContext) {
 	c.Expression.SQLOn(w)
-	fmt.Fprintf(w, " AS %s", c.ResultName)
+	mustWriteString(w, fmt.Sprintf(" AS %s", c.ResultName))
 }
 func (c *computedField) SetSource(parameterIndex int) string {
 	return fmt.Sprintf("$%d", parameterIndex)

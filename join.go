@@ -28,13 +28,13 @@ type join struct {
 }
 
 func (i join) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "SELECT\n")
+	mustWriteString(w, "SELECT\n")
 	if i.leftSet == nil {
-		fmt.Fprint(w, "ERROR: no left queryset set")
+		mustWriteString(w, "ERROR: no left queryset set")
 		return
 	}
 	if i.rightSet == nil {
-		fmt.Fprint(w, "ERROR: no right queryset set")
+		mustWriteString(w, "ERROR: no right queryset set")
 		return
 	}
 	left := i.leftSet.selectAccessors()
@@ -43,28 +43,28 @@ func (i join) SQLOn(w WriteContext) {
 	writeAccessOn(left, wl)
 	right := i.rightSet.selectAccessors()
 	if len(right) > 0 {
-		fmt.Fprint(wl, ",")
+		mustWriteString(wl, ",")
 	}
 	writeAccessOn(right, wr)
-	fmt.Fprint(w, "\nFROM ")
+	mustWriteString(w, "\nFROM ")
 	i.leftSet.fromSectionOn(wl)
 	writeJoinType(i.joinType, w)
 	i.rightSet.fromSectionOn(wr)
-	fmt.Fprint(w, "\nON ")
+	mustWriteString(w, "\nON ")
 	if i.condition == nil {
-		fmt.Fprint(w, "ERROR: no condition set")
+		mustWriteString(w, "ERROR: no condition set")
 		return
 	}
 	i.condition.SQLOn(w) // TODO which tableInfo to use?
 	if _, ok := i.leftSet.whereCondition().(noCondition); !ok {
-		fmt.Fprint(wl, "\nWHERE ")
+		mustWriteString(wl, "\nWHERE ")
 		i.leftSet.whereCondition().SQLOn(wl)
 	}
 	if i.limit > 0 {
-		fmt.Fprintf(wl, "\nLIMIT %d", i.limit)
+		mustWriteString(wl, fmt.Sprintf("\nLIMIT %d", i.limit))
 	}
 	if i.offset > 0 {
-		fmt.Fprintf(wl, "\nOFFSET %d", i.offset)
+		mustWriteString(wl, fmt.Sprintf("\nOFFSET %d", i.offset))
 	}
 	// TODO RightSet where
 }
@@ -72,13 +72,13 @@ func (i join) SQLOn(w WriteContext) {
 func writeJoinType(t joinType, w io.Writer) {
 	switch t {
 	case innerJoinType:
-		fmt.Fprint(w, "\nINNER JOIN ")
+		mustWriteString(w, "\nINNER JOIN ")
 	case leftOuterJoinType:
-		fmt.Fprint(w, "\nLEFT OUTER JOIN ")
+		mustWriteString(w, "\nLEFT OUTER JOIN ")
 	case rightOuterJoinType:
-		fmt.Fprint(w, "\nRIGHT OUTER JOIN ")
+		mustWriteString(w, "\nRIGHT OUTER JOIN ")
 	case fullOuterJoinType:
-		fmt.Fprint(w, "\nFULL OUTER JOIN ")
+		mustWriteString(w, "\nFULL OUTER JOIN ")
 	}
 }
 
@@ -246,14 +246,14 @@ func (m multiJoin) Exec(ctx context.Context, conn querier) (*multiJoinResultIter
 }
 
 func (m multiJoin) SQLOn(w WriteContext) {
-	fmt.Fprint(w, "SELECT ")
+	mustWriteString(w, "SELECT ")
 	for i, each := range m.sets {
 		if i > 0 && len(each.selectAccessors()) > 0 {
-			fmt.Fprint(w, ",")
+			mustWriteString(w, ",")
 		}
 		writeAccessOn(each.selectAccessors(), w)
 	}
-	fmt.Fprint(w, " FROM ")
+	mustWriteString(w, " FROM ")
 	first := m.sets[0]
 	first.fromSectionOn(w)
 	// collect all conditions from all sets
@@ -269,24 +269,24 @@ func (m multiJoin) SQLOn(w WriteContext) {
 		set := m.sets[j+1]
 		set.fromSectionOn(w)
 		if j < len(m.conditions) {
-			fmt.Fprint(w, " ON ")
+			mustWriteString(w, " ON ")
 			m.conditions[j].SQLOn(w)
 		}
 	}
 	if len(wheres) > 0 {
-		fmt.Fprint(w, " WHERE ")
+		mustWriteString(w, " WHERE ")
 		for i, each := range wheres {
 			if i > 0 {
-				fmt.Fprint(w, " AND ")
+				mustWriteString(w, " AND ")
 			}
 			each.SQLOn(w)
 		}
 	}
 	if m.limit > 0 {
-		fmt.Fprintf(w, " LIMIT %d", m.limit)
+		mustWriteString(w, fmt.Sprintf(" LIMIT %d", m.limit))
 	}
 	if m.offset > 0 {
-		fmt.Fprintf(w, "\nOFFSET %d", m.offset)
+		mustWriteString(w, fmt.Sprintf("\nOFFSET %d", m.offset))
 	}
 }
 

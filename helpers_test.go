@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"testing"
 	"time"
 
@@ -30,8 +29,6 @@ var (
 		func(dest any) any { return &dest.(*poly).FFloat })
 	polyFUUID = NewFieldAccess[pgtype.UUID](MakeColumnInfo(polyTable, "fuuid", NotPrimary, Nullable, 1),
 		func(dest any) any { return &dest.(*poly).FUUID })
-	polyFString = NewTextAccess(MakeColumnInfo(polyTable, "fstring", NotPrimary, Nullable, 1),
-		func(dest any) any { return &dest.(*poly).FString })
 	polyColumns = append([]ColumnAccessor{}, polyFTime, polyFFloat)
 
 	//unmapped
@@ -51,10 +48,7 @@ type poly struct {
 
 func diff(left, right string) string {
 	//assume one line
-	b := new(bytes.Buffer)
-	io.WriteString(b, "\n")
-	io.WriteString(b, left)
-	io.WriteString(b, "\n")
+	b := bytes.NewBufferString("\n" + left + "\n")
 	leftRunes := []rune(left)
 	rightRunes := []rune(right)
 	size := len(leftRunes)

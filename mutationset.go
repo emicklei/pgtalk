@@ -32,43 +32,43 @@ func MakeMutationSet[T any](tableInfo TableInfo, selectors []ColumnAccessor, ope
 // SQLOn returns the full SQL mutation query
 func (m MutationSet[T]) SQLOn(w WriteContext) {
 	if m.operationType == MutationInsert {
-		fmt.Fprint(w, "INSERT INTO ")
-		fmt.Fprintf(w, "%s.%s", m.tableInfo.Schema, m.tableInfo.Name)
-		fmt.Fprint(w, " (")
+		mustWriteString(w, "INSERT INTO ")
+		mustWriteString(w, fmt.Sprintf("%s.%s", m.tableInfo.Schema, m.tableInfo.Name))
+		mustWriteString(w, " (")
 		m.columnsSectionOn(m.selectors, w)
-		fmt.Fprint(w, ")\nVALUES (")
+		mustWriteString(w, ")\nVALUES (")
 		m.valuesSectionOn(w)
-		fmt.Fprint(w, ")")
+		mustWriteString(w, ")")
 		if len(m.returning) > 0 {
-			fmt.Fprint(w, "\nRETURNING ")
+			mustWriteString(w, "\nRETURNING ")
 			m.columnsSectionOn(m.returning, w)
 		}
 		return
 	}
 	if m.operationType == MutationDelete {
-		fmt.Fprint(w, "DELETE FROM\n")
+		mustWriteString(w, "DELETE FROM\n")
 		m.tableInfo.SQLOn(w)
 		if m.condition != EmptyCondition {
-			fmt.Fprint(w, "\nWHERE ")
+			mustWriteString(w, "\nWHERE ")
 			m.condition.SQLOn(w)
 		}
 		if len(m.returning) > 0 {
-			fmt.Fprint(w, "\nRETURNING ")
+			mustWriteString(w, "\nRETURNING ")
 			m.columnsSectionOn(m.returning, w)
 		}
 		return
 	}
 	if m.operationType == MutationUpdate {
-		fmt.Fprint(w, "UPDATE ")
+		mustWriteString(w, "UPDATE ")
 		m.tableInfo.SQLOn(w)
-		fmt.Fprint(w, "\nSET ")
+		mustWriteString(w, "\nSET ")
 		m.setSectionOn(w)
 		if m.condition != EmptyCondition {
-			fmt.Fprint(w, "\nWHERE ")
+			mustWriteString(w, "\nWHERE ")
 		}
 		m.condition.SQLOn(w)
 		if len(m.returning) > 0 {
-			fmt.Fprint(w, "\nRETURNING ")
+			mustWriteString(w, "\nRETURNING ")
 			m.columnsSectionOn(m.returning, w)
 		}
 		return
@@ -154,27 +154,27 @@ func (m MutationSet[T]) canProduceResults() bool {
 func (m MutationSet[T]) columnsSectionOn(which []ColumnAccessor, buf io.Writer) {
 	for i, each := range which {
 		if i > 0 {
-			io.WriteString(buf, ",")
+			mustWriteString(buf, ",")
 		}
-		io.WriteString(buf, each.Name())
+		mustWriteString(buf, each.Name())
 	}
 }
 
 func (m MutationSet[T]) valuesSectionOn(buf io.Writer) {
 	for i := range m.selectors {
 		if i > 0 {
-			io.WriteString(buf, ",")
+			mustWriteString(buf, ",")
 		}
-		fmt.Fprintf(buf, "$%d", i+1)
+		mustWriteString(buf, fmt.Sprintf("$%d", i+1))
 	}
 }
 
 func (m MutationSet[T]) setSectionOn(w io.Writer) {
 	for i, each := range m.selectors {
 		if i > 0 {
-			io.WriteString(w, ",")
+			mustWriteString(w, ",")
 		}
-		fmt.Fprintf(w, "%s = %s", each.Name(), each.SetSource(i+1))
+		mustWriteString(w, fmt.Sprintf("%s = %s", each.Name(), each.SetSource(i+1)))
 	}
 }
 
