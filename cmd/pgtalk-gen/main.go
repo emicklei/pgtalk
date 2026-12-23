@@ -32,7 +32,7 @@ func main() {
 	var tables []PgTable
 	if *oCache != "" {
 		if result, err := loadPgTablesFromCache(*oCache); err != nil {
-			fmt.Fprintf(os.Stderr, "unable to load cache file: %v\ncontinue using database connection", err)
+			fmt.Fprintf(os.Stderr, "unable to load cache file: %v\ncontinue using database connection\n", err)
 		} else {
 			tables = result
 		}
@@ -71,7 +71,7 @@ func fetchPgTables() []PgTable {
 	}
 	defer func() {
 		if err := conn.Close(context.Background()); err != nil {
-			log.Printf("unable to close database connection: %v", err)
+			log.Printf("unable to close database connection: %v\n", err)
 		}
 	}()
 
