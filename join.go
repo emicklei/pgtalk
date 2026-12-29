@@ -6,6 +6,8 @@ import (
 	"io"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type joinType int
@@ -132,17 +134,17 @@ func (i join) FullOuterJoin(q querySet) (m multiJoin) {
 
 func (i join) Exec(ctx context.Context, conn querier, parameters ...*QueryParameter) (it joinResultIterator, err error) {
 	params := argumentValues(parameters)
-	sql := SQL(i)
-	if i.preparedName != "" {
-		if p, ok := conn.(preparer); ok {
-			_, err := p.Prepare(ctx, i.preparedName, sql)
-			if err != nil {
-				return joinResultIterator{queryError: err}, err
-			}
-		}
+	sql, params := parameterizedSQL(i, params)
+	sql, err = prepareNamedQuery(ctx, conn, i.preparedName, sql)
+	if err != nil {
+		return joinResultIterator{queryError: err}, err
 	}
 	rows, err := conn.Query(ctx, sql, params...)
-	return joinResultIterator{queryError: err, leftSet: i.leftSet, rightSet: i.rightSet, rows: rows}, nil
+	result := joinResultIterator{queryError: err, leftSet: i.leftSet, rightSet: i.rightSet, rows: rows}
+	if err == nil {
+		result.scanPlan = newScanPlan(rows, []querySet{i.leftSet, i.rightSet}, false)
+	}
+	return result, err
 }
 
 type joinResultIterator struct {
@@ -150,6 +152,7 @@ type joinResultIterator struct {
 	leftSet    querySet
 	rightSet   querySet
 	rows       pgx.Rows
+	scanPlan   *scanPlan
 }
 
 func (i *joinResultIterator) HasNext() bool {
@@ -177,7 +180,7 @@ func (i *joinResultIterator) Next(left any, right any) error {
 	if i.queryError != nil {
 		return i.queryError
 	}
-	return scanRows(i.rows, []querySet{i.leftSet, i.rightSet}, []any{left, right})
+	return i.scanPlan.scan(i.rows, []any{left, right})
 }
 
 type multiJoin struct {
@@ -232,17 +235,17 @@ func (m multiJoin) Named(preparedName string) multiJoin {
 }
 
 func (m multiJoin) Exec(ctx context.Context, conn querier) (*multiJoinResultIterator, error) {
-	sql := SQL(m)
-	if m.preparedName != "" {
-		if p, ok := conn.(preparer); ok {
-			_, err := p.Prepare(ctx, m.preparedName, sql)
-			if err != nil {
-				return &multiJoinResultIterator{queryError: err}, nil
-			}
-		}
+	sql, params := parameterizedSQL(m, nil)
+	sql, err := prepareNamedQuery(ctx, conn, m.preparedName, sql)
+	if err != nil {
+		return &multiJoinResultIterator{queryError: err}, err
 	}
-	rows, err := conn.Query(ctx, sql)
-	return &multiJoinResultIterator{queryError: err, querySets: m.sets, rows: rows}, nil
+	rows, err := conn.Query(ctx, sql, params...)
+	result := &multiJoinResultIterator{queryError: err, querySets: m.sets, rows: rows}
+	if err == nil {
+		result.scanPlan = newScanPlan(rows, m.sets, true)
+	}
+	return result, err
 }
 
 func (m multiJoin) SQLOn(w WriteContext) {
@@ -294,6 +297,7 @@ type multiJoinResultIterator struct {
 	queryError error
 	querySets  []querySet
 	rows       pgx.Rows
+	scanPlan   *scanPlan
 }
 
 func (i *multiJoinResultIterator) Err() error {
@@ -332,47 +336,69 @@ func (i *multiJoinResultIterator) Next(models ...any) error {
 	if mc, qc := len(models), countNonEmpty; mc != qc {
 		return fmt.Errorf("number of models [%d] does not match select count [%d]", mc, qc)
 	}
-	return scanRows(i.rows, i.querySets, models)
+	return i.scanPlan.scan(i.rows, models)
 }
 
-// models can have a nil element which means skip scanning values into that model.
-func scanRows(rows pgx.Rows, querySets []querySet, models []any) error {
-	// we cannot scan with all fields for all models because
-	// in a JOIN values for fields per model may all be NULL
-	// so we collect all raw values and inspect them before
-	// scanning them into the fields per model
-	raw := rows.RawValues()
-	// where in the raw values are we taking values per model
+type scanTarget struct {
+	accessors    []ColumnAccessor
+	fields       []pgconn.FieldDescription
+	destinations []any
+	modelIndex   int
+}
+
+type scanPlan struct {
+	typeMap *pgtype.Map
+	targets []scanTarget
+}
+
+func newScanPlan(rows pgx.Rows, querySets []querySet, compactEmptySets bool) *scanPlan {
+	fields := rows.FieldDescriptions()
+	plan := &scanPlan{
+		typeMap: rows.Conn().TypeMap(),
+		targets: make([]scanTarget, 0, len(querySets)),
+	}
 	offset := 0
-	// complete type map
-	typeMap := rows.Conn().TypeMap()
-	// all fields descriptions
-	fieldDefs := rows.FieldDescriptions()
-	for m, eachSet := range querySets {
-		// each set has its own set of accessors
-		subAccessors := eachSet.selectAccessors()
-		// take a slice of values and fields
-		subvalues := raw[offset : offset+len(subAccessors)]
-		subFields := fieldDefs[offset : offset+len(subAccessors)]
-		offset += len(subAccessors)
-		// check for nil model
-		subModel := models[m]
-		if subModel == nil {
+	modelIndex := 0
+	for index, set := range querySets {
+		accessors := set.selectAccessors()
+		end := offset + len(accessors)
+		target := scanTarget{
+			accessors:    accessors,
+			fields:       fields[offset:end],
+			destinations: make([]any, len(accessors)),
+			modelIndex:   index,
+		}
+		if compactEmptySets && len(accessors) == 0 {
+			offset = end
 			continue
 		}
-		// check if there is data to scan
-		if hasNullsOnly(subvalues) {
+		if compactEmptySets {
+			target.modelIndex = modelIndex
+			modelIndex++
+		}
+		plan.targets = append(plan.targets, target)
+		offset = end
+	}
+	return plan
+}
+
+// scan writes each set's selected fields into its corresponding model.
+func (p *scanPlan) scan(rows pgx.Rows, models []any) error {
+	raw := rows.RawValues()
+	offset := 0
+	for index := range p.targets {
+		target := &p.targets[index]
+		end := offset + len(target.accessors)
+		subvalues := raw[offset:end]
+		offset = end
+		model := models[target.modelIndex]
+		if model == nil || hasNullsOnly(subvalues) {
 			continue
 		}
-		// at least one non-zero value is available
-		dest := []any{}
-		// collect the destinations
-		for _, each := range subAccessors {
-			dest = append(dest, each.FieldValueToScan(subModel))
+		for i, accessor := range target.accessors {
+			target.destinations[i] = accessor.FieldValueToScan(model)
 		}
-		// scan the subvalues into all destinations.
-		if err := pgx.ScanRow(typeMap, subFields, subvalues, dest...); err != nil {
-			// abort on the first error
+		if err := pgx.ScanRow(p.typeMap, target.fields, subvalues, target.destinations...); err != nil {
 			return err
 		}
 	}

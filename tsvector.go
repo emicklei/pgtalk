@@ -24,13 +24,14 @@ func (a tsqueryReader) SQLOn(w WriteContext) {
 	mustWriteString(w, ".")
 	mustWriteString(w, a.columnInfo.columnName)
 	mustWriteString(w, " @@ ")
-	mustWriteString(w, "to_tsquery('")
+	mustWriteString(w, "to_tsquery(")
 	if a.regconfig != "" {
+		mustWriteString(w, "'")
 		mustWriteString(w, a.regconfig)
-		mustWriteString(w, "','")
+		mustWriteString(w, "',")
 	}
-	mustWriteString(w, a.query)
-	mustWriteString(w, "'))")
+	valuePrinter{v: a.query}.SQLOn(w)
+	mustWriteString(w, "))")
 }
 func (a tsqueryReader) And(expr SQLExpression) SQLExpression {
 	return makeBinaryOperator(a, "AND", expr)

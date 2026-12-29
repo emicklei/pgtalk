@@ -75,7 +75,9 @@ func (q queryCombination) Except(o QueryCombineable, all ...bool) QueryCombineab
 
 // Combine implements QueryCombineable
 func (q queryCombination) ExecIntoMaps(ctx context.Context, conn querier, parameters ...*QueryParameter) (list []map[string]any, err error) {
-	return execIntoMaps(ctx, conn, SQL(q), q.findSet().selectAccessors(), parameters...)
+	params := argumentValues(parameters)
+	query, params := parameterizedSQL(q, params)
+	return execIntoMapsWithValues(ctx, conn, query, q.findSet().selectAccessors(), params...)
 }
 
 func (q queryCombination) findSet() querySet {

@@ -14,11 +14,53 @@ const (
 )
 
 type MutationSet[T any] struct {
+	preparedName  string
 	tableInfo     TableInfo
 	selectors     []ColumnAccessor
+	insertRows    [][]ColumnAccessor
 	condition     SQLExpression
 	returning     []ColumnAccessor
 	operationType int
+}
+
+// MakeBulkInsert creates an insert mutation for multiple rows. Every row must
+// contain the same columns in the same order.
+func MakeBulkInsert[T any](tableInfo TableInfo, rows ...[]ColumnAccessor) (MutationSet[T], error) {
+	if len(rows) == 0 || len(rows[0]) == 0 {
+		return MutationSet[T]{}, fmt.Errorf("bulk insert requires at least one row with at least one column")
+	}
+	for rowIndex, row := range rows[1:] {
+		if len(row) != len(rows[0]) {
+			return MutationSet[T]{}, fmt.Errorf("bulk insert row %d has %d columns; want %d", rowIndex+2, len(row), len(rows[0]))
+		}
+		for columnIndex, accessor := range row {
+			if accessor.Column().columnName != rows[0][columnIndex].Column().columnName {
+				return MutationSet[T]{}, fmt.Errorf("bulk insert row %d column %d is %q; want %q", rowIndex+2, columnIndex+1, accessor.Column().columnName, rows[0][columnIndex].Column().columnName)
+			}
+		}
+	}
+	return MutationSet[T]{
+		tableInfo:     tableInfo,
+		selectors:     rows[0],
+		insertRows:    rows,
+		condition:     EmptyCondition,
+		operationType: MutationInsert,
+	}, nil
+}
+
+// InsertMany creates an insert mutation for multiple rows. Every row must
+// contain the same columns in the same order.
+func (m MutationSet[T]) InsertMany(rows ...[]ColumnAccessor) (MutationSet[T], error) {
+	if m.operationType != MutationInsert {
+		return MutationSet[T]{}, fmt.Errorf("InsertMany requires an insert mutation")
+	}
+	bulk, err := MakeBulkInsert[T](m.tableInfo, rows...)
+	if err != nil {
+		return MutationSet[T]{}, err
+	}
+	bulk.preparedName = m.preparedName
+	bulk.returning = m.returning
+	return bulk, nil
 }
 
 func MakeMutationSet[T any](tableInfo TableInfo, selectors []ColumnAccessor, operationType int) MutationSet[T] {
@@ -27,6 +69,12 @@ func MakeMutationSet[T any](tableInfo TableInfo, selectors []ColumnAccessor, ope
 		selectors:     selectors,
 		condition:     EmptyCondition,
 		operationType: operationType}
+}
+
+// Named sets the name for preparing the statement.
+func (m MutationSet[T]) Named(preparedName string) MutationSet[T] {
+	m.preparedName = preparedName
+	return m
 }
 
 // SQLOn returns the full SQL mutation query
@@ -97,11 +145,19 @@ func (m MutationSet[T]) Exec(ctx context.Context, conn querier, parameters ...*Q
 	// first collect parameters with query indices
 	params := m.valuesToInsert(parameters)
 	// then compose SQL
-	query := SQL(m)
+	query, params := parameterizedSQL(m, params)
 	// query or exe?
 	if !m.canProduceResults() {
+		query, err := prepareNamedQuery(ctx, conn, m.preparedName, query)
+		if err != nil {
+			return &resultIterator[T]{queryError: err, params: params}
+		}
 		ct, err := conn.Exec(ctx, query, params...)
 		return &resultIterator[T]{queryError: err, commandTag: ct, params: params}
+	}
+	query, err := prepareNamedQuery(ctx, conn, m.preparedName, query)
+	if err != nil {
+		return &resultIterator[T]{queryError: err, params: params}
 	}
 	rows, err := conn.Query(ctx, query, params...)
 	if err != nil {
@@ -134,12 +190,24 @@ func (m MutationSet[T]) Exec(ctx context.Context, conn querier, parameters ...*Q
 // valuesToInsert returns the parameters values for the mutation query.
 // These are composed of all selectors and query arguments.
 func (m MutationSet[T]) valuesToInsert(params []*QueryParameter) []any {
-	args := make([]any, len(m.selectors)+len(params))
-	for i, each := range m.selectors {
-		args[i] = each.ValueToInsert()
+	rows := m.insertRows
+	if rows == nil {
+		rows = [][]ColumnAccessor{m.selectors}
+	}
+	valueCount := 0
+	for _, row := range rows {
+		valueCount += len(row)
+	}
+	args := make([]any, valueCount+len(params))
+	argIndex := 0
+	for _, row := range rows {
+		for _, each := range row {
+			args[argIndex] = each.ValueToInsert()
+			argIndex++
+		}
 	}
 	for i, each := range params {
-		argIndex := len(m.selectors) + i
+		argIndex := valueCount + i
 		// update queryIndex
 		each.queryIndex = argIndex + 1
 		args[argIndex] = each.value
@@ -161,11 +229,20 @@ func (m MutationSet[T]) columnsSectionOn(which []ColumnAccessor, buf io.Writer) 
 }
 
 func (m MutationSet[T]) valuesSectionOn(buf io.Writer) {
-	for i := range m.selectors {
-		if i > 0 {
-			mustWriteString(buf, ",")
+	rows := m.insertRows
+	if rows == nil {
+		rows = [][]ColumnAccessor{m.selectors}
+	}
+	for rowIndex := range rows {
+		if rowIndex > 0 {
+			mustWriteString(buf, "),(")
 		}
-		mustWriteString(buf, fmt.Sprintf("$%d", i+1))
+		for columnIndex := range m.selectors {
+			if columnIndex > 0 {
+				mustWriteString(buf, ",")
+			}
+			mustWriteString(buf, fmt.Sprintf("$%d", rowIndex*len(m.selectors)+columnIndex+1))
+		}
 	}
 }
 

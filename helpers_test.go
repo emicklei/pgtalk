@@ -73,7 +73,13 @@ func newMockConnection(t *testing.T) *fakeConnection {
 }
 
 type fakeConnection struct {
-	t *testing.T
+	t            *testing.T
+	query        string
+	queryArgs    []any
+	execSQL      string
+	execArgs     []any
+	preparedName string
+	preparedSQL  string
 }
 
 type fakeRows struct {
@@ -99,6 +105,8 @@ func (f fakeRows) TypeMap() *pgtype.Map           { return nil }
 
 func (f *fakeConnection) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	f.t.Helper()
+	f.query = sql
+	f.queryArgs = append([]any(nil), args...)
 	f.t.Log("sql:", oneliner(sql))
 	f.t.Log("parameters:", args)
 	return fakeRows{f.t}, nil
@@ -106,9 +114,17 @@ func (f *fakeConnection) Query(ctx context.Context, sql string, args ...any) (pg
 
 func (f *fakeConnection) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
 	f.t.Helper()
+	f.execSQL = sql
+	f.execArgs = append([]any(nil), args...)
 	f.t.Log("sql:", oneliner(sql))
 	f.t.Log("parameters:", args)
 	return pgconn.CommandTag{}, nil
+}
+
+func (f *fakeConnection) Prepare(ctx context.Context, name, sql string) (*pgconn.StatementDescription, error) {
+	f.preparedName = name
+	f.preparedSQL = sql
+	return nil, nil
 }
 
 func (f *fakeConnection) ctx() context.Context { return context.Background() }

@@ -48,6 +48,22 @@ These examples are from the test package in which a few database tables files (c
 	if it.Err() != nil {
 		...
 	}
+```
+
+### Bulk insert
+
+Use `InsertMany` with one `ColumnAccessor` slice per row. Each row must contain
+the same columns in the same order.
+
+```go
+mut, err := products.InsertMany(
+	[]pgtalk.ColumnAccessor{products.ID.Set(10), products.Code.Set("first")},
+	[]pgtalk.ColumnAccessor{products.ID.Set(11), products.Code.Set("second")},
+)
+if err != nil {
+	...
+}
+it := mut.Exec(ctx, conn)
 
 or by example:
 

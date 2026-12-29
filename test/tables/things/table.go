@@ -218,6 +218,11 @@ func Insert(cas ...p.ColumnAccessor) p.MutationSet[Thing] {
 	return p.MakeMutationSet[Thing](tableInfo, cas, p.MutationInsert)
 }
 
+// InsertMany creates a mutation for inserting multiple rows.
+func InsertMany(rows ...[]p.ColumnAccessor) (p.MutationSet[Thing], error) {
+	return p.MakeBulkInsert[Thing](tableInfo, rows...)
+}
+
 // Delete creates a MutationSet for deleting data.
 func Delete() p.MutationSet[Thing] {
 	return p.MakeMutationSet[Thing](tableInfo, p.EmptyColumnAccessor, p.MutationDelete)
