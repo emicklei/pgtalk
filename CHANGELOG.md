@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.17.0] - 2026-12-29
+
+ - improve performance of row scanning
+ - update dependencies
+ - increased test coverage
+ - ui tweak in generator
+
 ## [v1.14.2] - 2025-08-21
 
  - improve log about mapping
