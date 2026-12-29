@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"testing"
 
@@ -74,6 +75,18 @@ func TestInsertManyBuildsBulkMutation(t *testing.T) {
 	if got, want := oneliner(pgtalk.SQL(m)), "INSERT INTO public.products (id,code) VALUES ($1,$2),($3,$4)"; got != want {
 		t.Errorf("SQL = %q, want %q", got, want)
 	}
+}
+
+func ExampleInsertMany() {
+	m, err := products.InsertMany(
+		[]pgtalk.ColumnAccessor{products.ID.Set(10), products.Code.Set(convert.StringToText("first"))},
+		[]pgtalk.ColumnAccessor{products.ID.Set(11), products.Code.Set(convert.StringToText("second"))},
+	)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(pgtalk.SQL(m))
+	// Output: INSERT INTO public.products (id,code) VALUES ($1,$2),($3,$4)
 }
 
 func TestIn(t *testing.T) {
