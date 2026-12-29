@@ -39,6 +39,26 @@ func TestQueryWithParameter(t *testing.T) {
 	}
 }
 
+func TestQueryBindsLiteralComparisonValuesAndPreparesNamedQuery(t *testing.T) {
+	mock := newMockConnection(t)
+	q := MakeQuerySet[poly](polyTable, []ColumnAccessor{polyFUUID}).
+		Where(polyFFloat.Equals(42.0)).
+		Named("find-poly")
+
+	if _, err := q.Exec(mock.ctx(), mock); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := mock.preparedSQL, "SELECT p1.fuuid FROM public.polies p1 WHERE (p1.ffloat = $1)"; got != want {
+		t.Errorf("prepared SQL = %q, want %q", got, want)
+	}
+	if mock.query != "find-poly" {
+		t.Errorf("executed query = %q, want prepared name", mock.query)
+	}
+	if len(mock.queryArgs) != 1 || mock.queryArgs[0] != 42.0 {
+		t.Errorf("query args = %v, want [42]", mock.queryArgs)
+	}
+}
+
 func TestSelectForSkipLocked(t *testing.T) {
 	q := MakeQuerySet[poly](polyTable, polyTable.Columns)
 	q = q.For(FOR_UPDATE)

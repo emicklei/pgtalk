@@ -24,9 +24,10 @@ func argumentValues(list []*QueryParameter) (values []any) {
 	if len(list) == 0 {
 		return
 	}
+	values = make([]any, len(list))
 	for i, each := range list {
 		each.queryIndex = i + 1 // starts at 1
-		values = append(values, each.value)
+		values[i] = each.value
 	}
 	return values
 }

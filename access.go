@@ -40,6 +40,12 @@ func (p valuePrinter) SQLOn(w WriteContext) {
 		e.SQLOn(w)
 		return
 	}
+	if pw, ok := w.(sqlParameterWriter); ok {
+		if index, enabled := pw.addSQLParameter(p.v); enabled {
+			mustWriteString(w, fmt.Sprintf("$%d", index))
+			return
+		}
+	}
 	// TODO rewrite using type switch
 	if e, ok := p.v.(string); ok {
 		mustWriteString(w, fmt.Sprintf("'%s'", e))
@@ -132,6 +138,12 @@ func newLiteralString(s string) literalString {
 }
 
 func (l literalString) SQLOn(w WriteContext) {
+	if pw, ok := w.(sqlParameterWriter); ok {
+		if index, enabled := pw.addSQLParameter(l.value); enabled {
+			mustWriteString(w, fmt.Sprintf("$%d", index))
+			return
+		}
+	}
 	mustWriteString(w, "'")
 	mustWriteString(w, l.value)
 	mustWriteString(w, "'")

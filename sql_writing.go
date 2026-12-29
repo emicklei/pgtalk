@@ -2,6 +2,7 @@ package pgtalk
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"strings"
 )
@@ -13,8 +14,22 @@ type WriteContext interface {
 }
 
 type wc struct {
-	writer  io.Writer
-	aliases map[string]string
+	writer     io.Writer
+	aliases    map[string]string
+	parameters *sqlParameterState
+}
+
+type sqlParameterState struct {
+	values []any
+}
+
+func (s *sqlParameterState) add(value any) int {
+	s.values = append(s.values, value)
+	return len(s.values)
+}
+
+type sqlParameterWriter interface {
+	addSQLParameter(value any) (int, bool)
 }
 
 // NewWriteContext returns a new WriteContext to produce SQL
@@ -38,11 +53,19 @@ func mustWriteString(w io.Writer, s string) {
 // WithAlias returns a new context that knows about the table alias
 func (w wc) WithAlias(tableName, alias string) WriteContext {
 	cp := wc{
-		writer:  w.writer,
-		aliases: map[string]string{},
+		writer:     w.writer,
+		aliases:    map[string]string{},
+		parameters: w.parameters,
 	}
 	cp.aliases[tableName] = alias
 	return cp
+}
+
+func (w wc) addSQLParameter(value any) (int, bool) {
+	if w.parameters == nil {
+		return 0, false
+	}
+	return w.parameters.add(value), true
 }
 
 // Write is part of io.Writer
@@ -98,4 +121,30 @@ func SQL(some SQLWriter) string {
 	w := newOnelineWriter(&b)
 	some.SQLOn(NewWriteContext(w))
 	return strings.TrimRight(b.String(), " ")
+}
+
+func parameterizedSQL(some SQLWriter, params []any) (string, []any) {
+	var b strings.Builder
+	state := &sqlParameterState{values: params}
+	w := wc{
+		writer:     newOnelineWriter(&b),
+		aliases:    map[string]string{},
+		parameters: state,
+	}
+	some.SQLOn(w)
+	return strings.TrimRight(b.String(), " "), state.values
+}
+
+func prepareNamedQuery(ctx context.Context, conn querier, name, query string) (string, error) {
+	if name == "" {
+		return query, nil
+	}
+	p, ok := conn.(preparer)
+	if !ok {
+		return query, nil
+	}
+	if _, err := p.Prepare(ctx, name, query); err != nil {
+		return "", err
+	}
+	return name, nil
 }

@@ -131,7 +131,12 @@ func (q QuerySet[T]) Exists() unaryExpression {
 
 func (d QuerySet[T]) Iterate(ctx context.Context, conn querier, parameters ...*QueryParameter) (*resultIterator[T], error) {
 	params := argumentValues(parameters)
-	rows, err := conn.Query(ctx, SQL(d), params...)
+	query, params := parameterizedSQL(d, params)
+	query, err := prepareNamedQuery(ctx, conn, d.preparedName, query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := conn.Query(ctx, query, params...)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +169,12 @@ func (d QuerySet[T]) Iterate(ctx context.Context, conn querier, parameters ...*Q
 
 func (d QuerySet[T]) Exec(ctx context.Context, conn querier, parameters ...*QueryParameter) (list []*T, err error) {
 	params := argumentValues(parameters)
-	rows, err := conn.Query(ctx, SQL(d), params...)
+	query, params := parameterizedSQL(d, params)
+	query, err = prepareNamedQuery(ctx, conn, d.preparedName, query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := conn.Query(ctx, query, params...)
 	if err != nil {
 		return
 	}
@@ -186,25 +196,31 @@ func (d QuerySet[T]) Exec(ctx context.Context, conn querier, parameters ...*Quer
 // ExecIntoMaps executes the query and returns a list of generic maps (column->value).
 // This can be used if you do not want to get full records types or have multiple custom values.
 func (d QuerySet[T]) ExecIntoMaps(ctx context.Context, conn querier, parameters ...*QueryParameter) (list []map[string]any, err error) {
-	return execIntoMaps(ctx, conn, SQL(d), d.selectors, parameters...)
+	params := argumentValues(parameters)
+	query, params := parameterizedSQL(d, params)
+	query, err = prepareNamedQuery(ctx, conn, d.preparedName, query)
+	if err != nil {
+		return nil, err
+	}
+	return execIntoMapsWithValues(ctx, conn, query, d.selectors, params...)
 }
 
-func execIntoMaps(ctx context.Context, conn querier, query string, selectors []ColumnAccessor, parameters ...*QueryParameter) (list []map[string]any, err error) {
-	params := argumentValues(parameters)
+func execIntoMapsWithValues(ctx context.Context, conn querier, query string, selectors []ColumnAccessor, params ...any) (list []map[string]any, err error) {
 	rows, err := conn.Query(ctx, query, params...)
 	if err != nil {
 		return
 	}
 	defer rows.Close()
+	sw := make([]any, 0, len(selectors))
 	for rows.Next() {
-		sw := []any{} // sw holds addresses to the valueToInsert
+		sw = sw[:0]
 		for _, each := range selectors {
 			sw = each.AppendScannable(sw)
 		}
 		if err := rows.Scan(sw...); err != nil {
 			return list, err
 		}
-		row := map[string]any{}
+		row := make(map[string]any, len(selectors))
 		for i, each := range selectors {
 			// sw[i] is the address of the valueToInsert of each (ColumnAccessor)
 			// use reflect version of dereferencing

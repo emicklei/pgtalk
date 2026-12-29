@@ -2,6 +2,7 @@ package test
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"testing"
 
@@ -61,6 +62,31 @@ func TestSelectAllColumns(t *testing.T) {
 	if got, want := oneliner(pgtalk.SQL(q)), `SELECT p1.category_id, p1.code, p1.created_at, p1.deleted_at, p1.id, p1.price, p1.updated_at FROM public.products p1 LIMIT 2`; got != want {
 		t.Errorf("got [%v:%T] want [%v:%T]", got, got, want, want)
 	}
+}
+
+func TestInsertManyBuildsBulkMutation(t *testing.T) {
+	m, err := products.InsertMany(
+		[]pgtalk.ColumnAccessor{products.ID.Set(10), products.Code.Set(convert.StringToText("first"))},
+		[]pgtalk.ColumnAccessor{products.ID.Set(11), products.Code.Set(convert.StringToText("second"))},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := oneliner(pgtalk.SQL(m)), "INSERT INTO public.products (id,code) VALUES ($1,$2),($3,$4)"; got != want {
+		t.Errorf("SQL = %q, want %q", got, want)
+	}
+}
+
+func ExampleInsertMany() {
+	m, err := products.InsertMany(
+		[]pgtalk.ColumnAccessor{products.ID.Set(10), products.Code.Set(convert.StringToText("first"))},
+		[]pgtalk.ColumnAccessor{products.ID.Set(11), products.Code.Set(convert.StringToText("second"))},
+	)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(pgtalk.SQL(m))
+	// Output: INSERT INTO public.products (id,code) VALUES ($1,$2),($3,$4)
 }
 
 func TestIn(t *testing.T) {
